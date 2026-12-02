@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+medbills.db
+*.db
+uploads/
+.env
+.DS_Store
+dist/
+build/

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OPD Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/app.css?v=15">
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
+
+  <div class="shell">
+    <header class="top">
+      <div class="brand">
+        <img class="logo" src="https://digitalpakistan.pk/wp-content/uploads/2026/05/jazzworld-1200x628.png" alt="JazzWorld" width="140" height="40">
+        <span class="brand-name">OPD Portal</span>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button type="button" class="tab is-active" data-panel="check" role="tab" aria-selected="true">Check</button>
+        <button type="button" class="tab" data-panel="documents" role="tab" aria-selected="false">Docs</button>
+        <button type="button" class="tab" data-panel="flagged" role="tab" aria-selected="false">Flag DB</button>
+        <button type="button" class="tab" data-panel="history" role="tab" aria-selected="false">History</button>
+      </nav>
+      <button type="button" class="gear" id="settings-toggle" aria-label="Settings" title="Settings">⚙</button>
+    </header>
+
+    <aside class="settings card" id="settings" hidden>
+      <label>API key <input id="upstream-api-key" type="password" placeholder="Extract / match X-API-Key" autocomplete="off"></label>
+      <label>Bearer <input id="api-token" type="password" placeholder="Optional server token" autocomplete="off"></label>
+      <label>API base <input id="api-base" type="url" placeholder="http://127.0.0.1:8000" autocomplete="off"></label>
+      <div class="settings-actions">
+        <button type="button" class="primary" id="save-keys"><span class="btn-label">Save</span><span class="btn-spinner" aria-hidden="true"></span></button>
+        <p class="hint" id="settings-status"></p>
+      </div>
+    </aside>
+
+    <main>
+      <section id="panel-check" class="panel is-active" role="tabpanel">
+        <div class="stats-bento" id="stats-strip" aria-live="polite">
+          <div class="stat-card skeleton-block">…</div>
+          <div class="stat-card skeleton-block">…</div>
+          <div class="stat-card skeleton-block">…</div>
+        </div>
+
+        <form id="check-form" class="dropzone card" aria-label="Upload document to check">
+          <input id="file-input" type="file" accept=".jpg,.jpeg,.png,.webp,.tif,.tiff,.bmp,.gif,.pdf,image/*,application/pdf" hidden>
+          <p class="drop-title" id="drop-title">Drop bill or <button type="button" class="linkish" id="browse-btn">browse</button></p>
+          <p class="drop-sub" id="drop-sub">JPG · PNG · PDF</p>
+
+          <div class="file-chip" id="file-chip" hidden>
+            <div class="file-chip-meta">
+              <strong id="file-name-text"></strong>
+              <span id="file-size-text"></span>
+            </div>
+            <button type="button" class="ghost compact" id="clear-file">Clear</button>
+          </div>
+
+          <div class="drop-actions">
+            <button type="submit" class="primary" id="check-btn" disabled>
+              <span class="btn-label" id="check-btn-label">Run check</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="check-overlay" id="check-overlay" hidden>
+            <div class="check-overlay-card">
+              <div class="big-spinner" aria-hidden="true"></div>
+              <p class="check-overlay-title" id="check-overlay-title">Checking…</p>
+              <p class="check-overlay-sub" id="check-overlay-sub">Extracting</p>
+              <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+              <p class="progress-label" id="progress-label">9%</p>
+            </div>
+          </div>
+        </form>
+
+        <div class="pipeline" id="pipeline" hidden aria-live="polite">
+          <div class="pipe-step" data-step="extract">Extract query</div>
+          <div class="pipe-step" data-step="candidates">DB filter</div>
+          <div class="pipe-step" data-step="match">Image match</div>
+          <div class="pipe-step" data-step="verdict">Verdict</div>
+        </div>
+
+        <div class="banner" id="check-banner" hidden role="status"></div>
+
+        <div id="result" class="result" hidden>
+          <div class="result-toolbar">
+            <div class="result-head">
+              <p class="verdict" id="verdict-label"></p>
+              <p class="result-meta" id="result-meta"></p>
+            </div>
+          </div>
+          <div class="claim-table-wrap">
+            <table class="claim-table" aria-label="Check results">
+              <thead>
+                <tr>
+                  <th>Expense Date</th>
+                  <th>Type of Expense</th>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Institute</th>
+                  <th>Confidence</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="result-table-body"></tbody>
+            </table>
+          </div>
+          <div id="extracted-fields" hidden></div>
+          <div id="best-match" hidden></div>
+          <div id="matches-list" hidden></div>
+        </div>
+      </section>
+
+      <section id="panel-documents" class="panel" role="tabpanel" hidden>
+        <form id="docs-search" class="search-row">
+          <input id="docs-q" type="search" placeholder="Search docs" autocomplete="off">
+          <button type="submit" class="primary" id="docs-search-btn"><span class="btn-label">Go</span><span class="btn-spinner" aria-hidden="true"></span></button>
+        </form>
+        <div class="claim-table-wrap">
+          <table class="claim-table" aria-label="Stored documents">
+            <thead>
+              <tr>
+                <th>Expense Date</th>
+                <th>Type of Expense</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Institute</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="docs-list"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="docs-pager">
+          <button type="button" class="ghost compact" id="docs-prev" disabled>Prev</button>
+          <p class="status" id="docs-status" role="status"></p>
+          <button type="button" class="ghost compact" id="docs-next" disabled>Next</button>
+        </div>
+      </section>
+
+      <section id="panel-flagged" class="panel" role="tabpanel" hidden>
+        <form id="flagged-search" class="search-row">
+          <input id="flagged-q" type="search" placeholder="Search flagged" autocomplete="off">
+          <button type="submit" class="primary" id="flagged-search-btn"><span class="btn-label">Go</span><span class="btn-spinner" aria-hidden="true"></span></button>
+        </form>
+        <div class="claim-table-wrap">
+          <table class="claim-table" aria-label="Flagged duplicates">
+            <thead>
+              <tr>
+                <th>Flagged</th>
+                <th>Expense Date</th>
+                <th>Type</th>
+                <th>Patient</th>
+                <th>Institute</th>
+                <th>Matched</th>
+                <th>Confidence</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="flagged-list"></tbody>
+          </table>
+        </div>
+        <p class="status" id="flagged-status" role="status"></p>
+      </section>
+
+      <section id="panel-history" class="panel" role="tabpanel" hidden>
+        <div class="section-head compact">
+          <button type="button" class="primary" id="refresh-history"><span class="btn-label">Refresh</span><span class="btn-spinner" aria-hidden="true"></span></button>
+        </div>
+        <div class="claim-table-wrap">
+          <table class="claim-table" aria-label="Check history">
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Verdict</th>
+                <th>File</th>
+                <th>Candidates</th>
+                <th>Confidence</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="history-list"></tbody>
+          </table>
+        </div>
+        <p class="status" id="history-status" role="status"></p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="doc-dialog">
+    <form method="dialog" class="dialog-bar">
+      <h2 id="dialog-title">Document</h2>
+      <button type="submit" class="ghost" value="close">Close</button>
+    </form>
+    <div id="dialog-body"></div>
+  </dialog>
+
+  <script src="/assets/app.js?v=15"></script>
+</body>
+</html>
